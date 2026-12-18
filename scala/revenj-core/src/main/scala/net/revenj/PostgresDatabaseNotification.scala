@@ -49,18 +49,18 @@ private [revenj] class PostgresDatabaseNotification(
     } else 1000
   }
 
+  private val shutdownHook = new Thread(new Runnable {
+    override def run(): Unit = isClosed = true
+  })
+
   if ("disabled" == properties.getProperty("revenj.notifications.status")) {
     isClosed = true
   } else if ("polling" == properties.getProperty("revenj.notifications.type")) {
     setupPolling()
-    Runtime.getRuntime.addShutdownHook(new Thread(new Runnable {
-      override def run(): Unit = isClosed = true
-    }))
+    Runtime.getRuntime.addShutdownHook(shutdownHook)
   } else {
     setupListening()
-    Runtime.getRuntime.addShutdownHook(new Thread(new Runnable {
-      override def run(): Unit = isClosed = true
-    }))
+    Runtime.getRuntime.addShutdownHook(shutdownHook)
   }
 
   private def setupPolling(): Boolean = {
@@ -422,6 +422,11 @@ Either disable notifications (revenj.notifications.status=disabled), change it t
 
   def close(): Unit = {
     isClosed = true
+    try {
+      Runtime.getRuntime.removeShutdownHook(shutdownHook)
+    } catch {
+      case _: IllegalStateException =>
+    }
     currentStream match {
       case Some(stream) => closeStream(stream)
       case _ =>

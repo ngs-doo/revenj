@@ -33,7 +33,7 @@ class EagerDataCache[T <: Identifiable, PK](
   private val syncThreadPool = Executors.newFixedThreadPool(1)
   private val syncExecutor = ExecutionContext.fromExecutor(syncThreadPool)
 
-  systemState.change
+  private val systemStateSubscription = systemState.change
     .filter(it => it.id == "notification" && it.detail == "started")
     .doOnNext(_ => Task.fromFuture(invalidateAll()))
     .subscribe()(monix.execution.Scheduler.Implicits.global)
@@ -162,6 +162,7 @@ class EagerDataCache[T <: Identifiable, PK](
 
   def close(): Unit = {
     subscription.cancel()
+    systemStateSubscription.cancel()
     syncThreadPool.shutdown()
   }
 }
